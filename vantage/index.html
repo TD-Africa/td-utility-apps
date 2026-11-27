@@ -1077,6 +1077,36 @@ function usdOf(o){ return toUSD(o.value, o.currency); }
 function displayRef(o){
   return o.quoteNumber || o.placeholderRef || '—';
 }
+
+/* The printable quote opens in its own window and is saved with the browser's
+   print-to-PDF, which takes the default filename from the document title. So
+   this title IS the saved file's name. Sales asked for "Partner-Customer Deal
+   ID" — the two names the file gets filed under, then the reference the deal is
+   tracked by. */
+function quoteDocTitle(o){
+  const partner = String((o && o.partnerName) || '').trim();
+  const customer = String((o && o.customerName) || '').trim();
+  /* Most quotes are direct, with no partner. A leading hyphen on those would
+     read as a missing word rather than a deliberate blank. */
+  const who = [partner, customer].filter(function(x){ return !!x; }).join('-');
+  /* Deal ID is required on new quotes, but quotes raised before it existed
+     carry none. Falling back to the quote reference keeps every file uniquely
+     named instead of leaving a customer's quotes indistinguishable. */
+  const ref = String(displayRef(o) || '').trim();
+  const tail = String((o && o.opportunityId) || '').trim() || (ref === '—' ? '' : ref);
+  return safeFileName([who, tail].filter(function(x){ return !!x; }).join(' ')) || 'Quote';
+}
+
+/* Characters Windows and macOS refuse in a filename. Chrome silently
+   substitutes its own when it saves, so stripping them here keeps the name the
+   same whichever browser the rep is on. */
+function safeFileName(s){
+  return String(s || '')
+    .replace(/[\/\\:*?"<>|\u0000-\u001f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, 120);
+}
 function isOpenActive(o){
   return o.status === 'open' || o.status === 'sop_raised';
 }
@@ -5934,7 +5964,7 @@ function generateQuoteDocument(id, reserved){
 
   const html =
     '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' +
-      escapeHtml(displayRef(o)) + ' · ' + escapeHtml(o.customerName) + '</title><style>' +
+      escapeHtml(quoteDocTitle(o)) + '</title><style>' +
     'body{font-family:Inter,Arial,sans-serif;color:#101828;padding:50px 60px;max-width:800px;margin:0 auto;}' +
     '.qhead{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #C89B3C;padding-bottom:18px;margin-bottom:28px;}' +
     '.qlogo{height:64px;width:auto;}' +
