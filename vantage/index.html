@@ -1080,21 +1080,26 @@ function displayRef(o){
 
 /* The printable quote opens in its own window and is saved with the browser's
    print-to-PDF, which takes the default filename from the document title. So
-   this title IS the saved file's name. Sales asked for "Partner-Customer Deal
-   ID" — the two names the file gets filed under, then the reference the deal is
-   tracked by. */
+   this title IS the saved file's name. Sales asked for
+   "Quote Number • Partner-Customer Deal ID": the reference the file sorts by,
+   then the two names it is recognised by, then the reference the deal is
+   tracked under. */
 function quoteDocTitle(o){
+  /* displayRef falls back to an em dash for display. That must never reach a
+     filename — it is not a reference, it just looks like one. */
+  const ref = String(displayRef(o) || '').trim();
+  const head = ref === '—' ? '' : ref;
   const partner = String((o && o.partnerName) || '').trim();
   const customer = String((o && o.customerName) || '').trim();
   /* Most quotes are direct, with no partner. A leading hyphen on those would
      read as a missing word rather than a deliberate blank. */
   const who = [partner, customer].filter(function(x){ return !!x; }).join('-');
   /* Deal ID is required on new quotes, but quotes raised before it existed
-     carry none. Falling back to the quote reference keeps every file uniquely
-     named instead of leaving a customer's quotes indistinguishable. */
-  const ref = String(displayRef(o) || '').trim();
-  const tail = String((o && o.opportunityId) || '').trim() || (ref === '—' ? '' : ref);
-  return safeFileName([who, tail].filter(function(x){ return !!x; }).join(' ')) || 'Quote';
+     carry none — those simply end at the customer. Nothing is lost: the quote
+     number already leads the name, so no two files collide. */
+  const dealId = String((o && o.opportunityId) || '').trim();
+  const body = [who, dealId].filter(function(x){ return !!x; }).join(' ');
+  return safeFileName([head, body].filter(function(x){ return !!x; }).join(' • ')) || 'Quote';
 }
 
 /* Characters Windows and macOS refuse in a filename. Chrome silently
