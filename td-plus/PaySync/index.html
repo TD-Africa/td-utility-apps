@@ -717,7 +717,7 @@ function fieldPicked(field, options){
 
    Keyed `field@view`. SAL_Dept on the security register is the only one today:
    Task Systems asked for it, the TD companies never had it. */
-const OPT_IN_FIELDS = { 'bus_unit@security': true };
+const OPT_IN_FIELDS = { 'bus_unit@security': true, 'dev_levy@payroll': true };
 
 /* Is this column shown on this screen?
 
@@ -1830,7 +1830,7 @@ function viewRegister(mode){
         '<th class="hg" colspan="' + ((can('sendPayslip') ? 7 : 6) + colIf('bus_unit', mode)) + '"></th>' +
         '<th class="hg" colspan="6">Payroll earnings · DR 620100 / CR 230110</th>' +
         '<th class="hg" colspan="1">Employer cost</th>' +
-        '<th class="hg" colspan="5">Payroll deductions</th>' +
+        '<th class="hg" colspan="' + (5 + colIf('dev_levy', mode)) + '">Payroll deductions</th>' +
         '<th class="hg" colspan="1">Net</th>' +
         '<th class="hg" colspan="2"></th>' +
       '</tr><tr>' +
@@ -1847,6 +1847,8 @@ function viewRegister(mode){
         sortHeader(mode, 'emp_pension', 'Employer pension', 'r') +
         sortHeader(mode, 'pension', 'Pension 230111', 'r') + sortHeader(mode, 'paye', 'PAYE 230112', 'r') +
         sortHeader(mode, 'welfare', 'Welfare 230102', 'r') + sortHeader(mode, 'nhf', 'NHF 230113', 'r') +
+        ifField('dev_levy',
+          sortHeader(mode, 'dev_levy', fieldLabel('dev_levy', 'Dev levy 230112'), 'r'), mode) +
         sortHeader(mode, 'total_ded', 'Total deductions', 'r') +
         sortHeader(mode, 'netPay', 'Net payroll', 'r') +
         '<th class="hc c">Status</th><th class="hc c">Actions</th>' +
@@ -1864,8 +1866,10 @@ function viewRegister(mode){
            company cost, not part of the employee's pay (defect D4). */
         '<td class="r" style="background:var(--bll);color:var(--blu);font-weight:600">' +
           esc(moneyOrBlank(e.emp_pension)) + '</td>' +
-        ['pension','paye','welfare','nhf','total_ded'].map(function(k){
-          return '<td class="ded">' + esc(moneyOrBlank(e[k])) + '</td>'; }).join('') +
+        ['pension','paye','welfare','nhf']
+          .concat(colIf('dev_levy', mode) ? ['dev_levy'] : [])
+          .concat(['total_ded']).map(function(k){
+            return '<td class="ded">' + esc(moneyOrBlank(e[k])) + '</td>'; }).join('') +
         '<td class="net">' + esc(money(e.netPay)) + '</td>' +
         '<td class="c">' + statusBadge(e.status) + '</td>' + rowActions(e, 'payroll') + '</tr>';
     }).join('');
@@ -3409,7 +3413,8 @@ const REGISTER_FIELDS = {
     { field: 'pension', label: 'Pension', code: '230111', effect: 'ded' },
     { field: 'paye', label: 'PAYE', code: '230112', effect: 'ded' },
     { field: 'welfare', label: 'Welfare', code: '230102', effect: 'ded' },
-    { field: 'nhf', label: 'National Housing Fund', code: '230113', effect: 'ded' }
+    { field: 'nhf', label: 'National Housing Fund', code: '230113', effect: 'ded' },
+    { field: 'dev_levy', label: 'Development Levy', code: '230112', effect: 'ded' }
   ],
   security: [
     { field: 'sec_allow', label: 'Security allowance', effect: 'earn' },
@@ -3438,7 +3443,7 @@ const REGISTER_FIELDS = {
 const STAFF_EDIT_GROUPS = [
   ['Payroll earnings', ['basic','housing','transport','domestic']],
   ['Employer cost (not part of net pay)', ['emp_pension']],
-  ['Payroll deductions', ['pension','paye','welfare','nhf']],
+  ['Payroll deductions', ['pension','paye','welfare','nhf','dev_levy']],
   ['Security earnings', ['sec_allow','resp_allow','sec_arrears','special_sec','commission',
     'contract_sec','other_allow']],
   ['Security deductions', ['vol_pension','staff_purchase','contract_welfare','device_financing','sec_tax']],
@@ -3449,6 +3454,7 @@ const FIELD_LABELS = {
   basic:'Basic salary', housing:'Housing allowance', transport:'Transport allowance',
   domestic:'Domestic / arrears', emp_pension:'Employer pension contribution',
   pension:'Pension (230111)', paye:'PAYE (230112)', welfare:'Welfare (230102)', nhf:'NHF (230113)',
+  dev_levy:'Development Levy (230112)',
   sec_allow:'Security allowance', resp_allow:'Responsibility allowance', sec_arrears:'Security arrears',
   special_sec:'Special security', commission:'Commission', contract_sec:'Contract staff security',
   other_allow:'Other security allowance', vol_pension:'Voluntary pension (230111)',
@@ -4256,11 +4262,11 @@ function stamp(){ return STATE.period.replace('-', '_'); }
 const REGISTER_EXPORT = {
   payroll: {
     cols: ['emp_no','name','salary_group','grade','bus_unit','org','purpose','gross','basic','housing',
-      'transport','domestic','total_earn','emp_pension','pension','paye','welfare','nhf',
+      'transport','domestic','total_earn','emp_pension','pension','paye','welfare','nhf','dev_levy',
       'total_ded','netPay','status'],
     head: ['Emp no','Name','Salary group','Grade','SAL_Dept','Org','Purpose','Gross','Basic','Housing',
       'Transport','Domestic/arrears','Total earnings','Employer pension','Pension','PAYE','Welfare',
-      'NHF','Total deductions','Net payroll','Status']
+      'NHF','Development levy','Total deductions','Net payroll','Status']
   },
   security: {
     cols: ['emp_no','name','salary_group','grade','org','purpose','sec_allow','resp_allow','sec_arrears',
@@ -4286,17 +4292,17 @@ const REGISTER_EXPORT = {
 /* Drops hidden columns from an export's column list and its headings together,
    so the two can never fall out of step. A company that hides nothing gets
    exactly the spec it always got. */
-function visibleSpec(spec){
+function visibleSpec(spec, view){
   const cols = [], head = [];
   spec.cols.forEach(function(c, i){
-    if(fieldHidden(c)) return;
+    if(fieldHidden(c, view)) return;
     cols.push(c); head.push(spec.head[i]);
   });
   return {cols: cols, head: head};
 }
 
 function exportRegister(mode){
-  const spec = visibleSpec(REGISTER_EXPORT[mode]);
+  const spec = visibleSpec(REGISTER_EXPORT[mode], mode);
   const rows = filteredStaff(mode);
   const out = [['PaySync ' + REGISTER_TITLES[mode], periodLabel(STATE.period),
       'Exported ' + new Date().toISOString(), rows.length + ' of ' + STATE.staff.length + ' staff'],
