@@ -716,7 +716,8 @@ function fieldPicked(field, options){
 
    Keyed `field@view`. SAL_Dept on the security register is the only one today:
    Task Systems asked for it, the TD companies never had it. */
-const OPT_IN_FIELDS = { 'bus_unit@security': true, 'dev_levy@payroll': true };
+const OPT_IN_FIELDS = { 'bus_unit@security': true, 'dev_levy@payroll': true,
+  'housing_scheme@security': true };
 
 /* Is this column shown on this screen?
 
@@ -1878,7 +1879,8 @@ function viewRegister(mode){
           (fieldVisible('bus_unit', 'security') ? 1 : 0)) + '"></th>' +
         '<th class="hg" colspan="8">Security earnings · DR 620100 / CR 230110</th>' +
         '<th class="hg" colspan="5">Fixed deductions</th>' +
-        '<th class="hg" colspan="5">EMP account deductions · DR employee loan account</th>' +
+        '<th class="hg" colspan="' + (5 + colIf('housing_scheme', 'security')) +
+          '">EMP account deductions · DR employee loan account</th>' +
         '<th class="hg" colspan="1">Total ded</th><th class="hg" colspan="1">Net</th>' +
         '<th class="hg" colspan="2"></th>' +
       '</tr><tr>' +
@@ -1906,6 +1908,9 @@ function viewRegister(mode){
         sortHeader(mode, 'laptop_scheme', 'Laptop scheme', 'r') +
         sortHeader(mode, 'simba_loan', 'Simba loan', 'r') +
         sortHeader(mode, 'car_scheme1', 'Car scheme', 'r') +
+        ifField('housing_scheme',
+          sortHeader(mode, 'housing_scheme', fieldLabel('housing_scheme', 'Housing scheme'), 'r'),
+          'security') +
         '<th class="hc">Loan account</th>' +
         sortHeader(mode, 'sec_total_ded', 'Total deductions', 'r') +
         sortHeader(mode, 'netSecurity', 'Net security', 'r') +
@@ -1927,6 +1932,9 @@ function viewRegister(mode){
           return '<td class="' + (Number(e[k]) ? 'emp-acct' : 'r') + '">' +
             esc(moneyOrBlank(e[k])) + '</td>'; }).join('') +
         '<td class="' + (car ? 'emp-acct' : 'r') + '">' + esc(moneyOrBlank(car)) + '</td>' +
+        ifField('housing_scheme',
+          '<td class="' + (Number(e.housing_scheme) ? 'emp-acct' : 'r') + '">' +
+          esc(moneyOrBlank(e.housing_scheme)) + '</td>', 'security') +
         '<td class="muted">' + esc(e.emp_account || '—') + '</td>' +
         '<td class="ded">' + esc(moneyOrBlank(e.sec_total_ded)) + '</td>' +
         '<td class="net">' + esc(money(e.netSecurity)) + '</td>' +
@@ -3435,7 +3443,8 @@ const REGISTER_FIELDS = {
     { field: 'laptop_scheme', label: 'Laptop ownership scheme', code: 'EMP account', effect: 'ded' },
     { field: 'simba_loan', label: 'Simba fund loan', code: 'EMP account', effect: 'ded' },
     { field: 'car_scheme1', label: 'Car scheme', code: 'EMP account', effect: 'ded' },
-    { field: 'car_scheme2', label: 'Car scheme (2)', code: 'EMP account', effect: 'ded' }
+    { field: 'car_scheme2', label: 'Car scheme (2)', code: 'EMP account', effect: 'ded' },
+    { field: 'housing_scheme', label: 'Housing scheme', code: 'EMP account', effect: 'ded' }
   ]
 };
 
@@ -3447,7 +3456,8 @@ const STAFF_EDIT_GROUPS = [
     'contract_sec','other_allow']],
   ['Security deductions', ['vol_pension','staff_purchase','contract_welfare','device_financing','sec_tax']],
   ['EMP account deductions — debited to the employee loan account',
-    ['sec_penalties','laptop_scheme','simba_loan','car_scheme1','car_scheme2']]
+    ['sec_penalties','laptop_scheme','simba_loan','car_scheme1','car_scheme2',
+     'housing_scheme']]
 ];
 const FIELD_LABELS = {
   basic:'Basic salary', housing:'Housing allowance', transport:'Transport allowance',
@@ -3462,7 +3472,8 @@ const FIELD_LABELS = {
      overrides on top of it. */
   device_financing:'Device financing (230115)', sec_tax:'Security tax (230103)',
   sec_penalties:'Security penalties', laptop_scheme:'Laptop ownership scheme',
-  simba_loan:'Simba fund loan', car_scheme1:'Car scheme', car_scheme2:'Car scheme (2)'
+  simba_loan:'Simba fund loan', car_scheme1:'Car scheme', car_scheme2:'Car scheme (2)',
+  housing_scheme:'Housing scheme'
 };
 
 function modalStaff(m){
@@ -4271,13 +4282,15 @@ const REGISTER_EXPORT = {
     cols: ['emp_no','name','salary_group','grade','org','purpose','sec_allow','resp_allow','sec_arrears',
       'special_sec','commission','contract_sec','other_allow','sec_total_earn','vol_pension',
       'staff_purchase','contract_welfare','device_financing','sec_tax','sec_penalties',
-      'laptop_scheme','simba_loan','car_scheme1','car_scheme2','emp_account','sec_total_ded',
+      'laptop_scheme','simba_loan','car_scheme1','car_scheme2','housing_scheme',
+      'emp_account','sec_total_ded',
       'netSecurity','status'],
     head: ['Emp no','Name','Salary group','Grade','Org','Purpose','Security allowance','Responsibility allowance',
       'Security arrears','Special security','Commission','Contract security','Other allowance',
       'Total security earnings','Voluntary pension','Staff purchase','Contract welfare',
       'Device financing','Security tax','Security penalties','Laptop scheme','Simba loan',
-      'Car scheme','Car scheme 2','Loan account','Total security deductions','Net security','Status']
+      'Car scheme','Car scheme 2','Housing scheme','Loan account','Total security deductions',
+      'Net security','Status']
   },
   consolidated: {
     cols: ['emp_no','name','bus_unit','org','purpose','grade','staff_type','resolvedBg','jul_net','netPay',
